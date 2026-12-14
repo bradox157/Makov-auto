@@ -8,7 +8,6 @@ import {
   ChevronRight,
   Clock3,
   Gauge,
-  Mail,
   MapPin,
   Menu,
   Minus,
@@ -423,7 +422,7 @@ function App() {
           <div className="page-width testimonial-inner"><div className="quote-mark">“</div><div><p className="testimonial">Makov found the exact control arm for my Audi when three local shops couldn’t. The updates made the wait easy, and it arrived exactly as promised.</p><div className="testimonial-person"><span className="person-avatar">DK</span><div><strong>David K.</strong><small>Westlands, Nairobi · Audi Q5 owner</small></div></div></div><div className="testimonial-count"> <strong>01</strong><span>/ 03</span></div></div>
         </section>
 
-        <section className="contact-section page-width" id="contact"><div className="contact-card"><div><span className="section-kicker">HAVE A SPECIFIC PART IN MIND?</span><h2>Let’s find the<br /><span>right match.</span></h2><p>Send your details and our parts desk will get back to you with fitment and a clear landed estimate.</p></div><button className="light-button" onClick={openQuote}>Talk to the parts desk <ArrowRight size={18} /></button><div className="contact-detail"><span><Phone size={16} /> 0700206558</span><span><Mail size={16} /> hello@makovauto.co.ke</span></div></div></section>
+        <section className="contact-section page-width" id="contact"><div className="contact-card"><div><span className="section-kicker">HAVE A SPECIFIC PART IN MIND?</span><h2>Let’s find the<br /><span>right match.</span></h2><p>Send your details and our parts desk will get back to you with fitment and a clear landed estimate.</p></div><button className="light-button" onClick={openQuote}>Talk to the parts desk <ArrowRight size={18} /></button><div className="contact-detail"><span><Phone size={16} /> 0700206558</span></div></div></section>
       </main>
 
       <footer className="site-footer"><div className="page-width footer-top"><div className="footer-brand"><div className="brand"><span className="brand-mark"><img src={logoPath} alt="Makov Auto Euro Parts" /></span><span className="brand-copy"><strong>MAKOV AUTO</strong><small>EURO PARTS</small></span></div><p>German parts. Sourced with care.<br />Delivered across Kenya.</p></div><div className="footer-links"><div><strong>Explore</strong><button onClick={() => scrollTo('catalog')}>Shop parts</button><button onClick={() => scrollTo('how-it-works')}>How it works</button></div><div><strong>Support</strong><button onClick={openQuote}>Request a part</button><button onClick={() => scrollTo('contact')}>Contact us</button></div><div><strong>Based in</strong><span><MapPin size={14} /> Nairobi, Kenya</span><span>Shipping nationwide</span></div></div></div><div className="page-width footer-bottom"><span>© 2026 Makov Auto Euro Parts</span><span>BMW · Mercedes-Benz · Audi · Volkswagen</span></div></footer>
