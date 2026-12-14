@@ -123,3 +123,28 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px
 }
 .stock-tag.in_stock { background: #e3f6ea; color: #17703a; }
 .stock-tag.import { background: var(--blue-pale); color: var(--blue-dark); }
+
+.adm { max-width: 980px; margin: 0 auto; padding: 16px; font-family: 'DM Sans', sans-serif; color: var(--ink); }
+.adm-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.adm-bar nav, .adm-bar span, .adm-filter, .adm-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.adm button, .adm select, .adm input, .adm textarea { font: inherit; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.adm button { cursor: pointer; }
+.adm button.on { background: var(--blue); color: #fff; border-color: var(--blue); }
+.adm-btn { background: var(--blue) !important; color: #fff; border-color: var(--blue) !important; font-weight: 700; }
+.adm-del { color: var(--red); }
+.adm-card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin: 12px 0; }
+.adm-card p { margin: 6px 0 0; }
+.adm-login { max-width: 360px; margin: 12vh auto; display: flex; flex-direction: column; gap: 12px; }
+.adm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.adm-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; font-weight: 600; }
+.adm-wide { grid-column: 1 / -1; }
+.adm-check { flex-direction: row !important; align-items: center; gap: 6px !important; }
+.adm-check input { width: auto; }
+.adm-prod { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.adm-prod.off { opacity: 0.55; }
+.adm-prod img { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; }
+.adm-grow { flex: 1; min-width: 160px; }
+.adm-muted { color: var(--muted); font-size: 0.9rem; }
+.adm-err { color: var(--red); font-weight: 600; }
+.adm small { background: var(--blue-pale); color: var(--blue-dark); padding: 2px 7px; border-radius: 999px; font-size: 0.65rem; margin-left: 6px; }
+@media (max-width: 640px) { .adm-grid { grid-template-columns: 1fr; } }

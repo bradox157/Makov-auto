@@ -1,4 +1,4 @@
-import { FormEvent, useMemo, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   BadgeCheck,
@@ -34,6 +34,7 @@ type Product = {
   badge: string;
   description: string;
   stock: 'in_stock' | 'import';
+  make: string;
 };
 
 type CartItem = {
@@ -56,6 +57,7 @@ const products: Product[] = [
   {
     id: 'brake-pads',
     stock: 'in_stock',
+    make: 'BMW',
     name: 'Ceramic Brake Pad Set',
     category: 'Braking',
     vehicle: 'BMW 3 Series · F30',
@@ -67,6 +69,7 @@ const products: Product[] = [
   {
     id: 'oil-filter',
     stock: 'in_stock',
+    make: 'Mercedes-Benz',
     name: 'Premium Oil Filter',
     category: 'Service parts',
     vehicle: 'Mercedes C-Class · W205',
@@ -78,6 +81,7 @@ const products: Product[] = [
   {
     id: 'control-arm',
     stock: 'import',
+    make: 'Audi',
     name: 'Front Control Arm',
     category: 'Suspension',
     vehicle: 'Audi Q5 · 8R',
@@ -89,6 +93,7 @@ const products: Product[] = [
   {
     id: 'spark-plugs',
     stock: 'in_stock',
+    make: 'Volkswagen',
     name: 'Platinum Spark Plugs',
     category: 'Engine',
     vehicle: 'VW Golf GTI · Mk7',
@@ -100,6 +105,7 @@ const products: Product[] = [
   {
     id: 'air-suspension',
     stock: 'import',
+    make: 'Mercedes-Benz',
     name: 'Rear Air Suspension Bag',
     category: 'Suspension',
     vehicle: 'Mercedes E-Class · W213',
@@ -111,6 +117,7 @@ const products: Product[] = [
   {
     id: 'engine-mount',
     stock: 'import',
+    make: 'BMW',
     name: 'Hydraulic Engine Mount',
     category: 'Engine',
     vehicle: 'BMW X5 · F15',
@@ -121,7 +128,7 @@ const products: Product[] = [
   },
 ];
 
-const categories = ['All parts', 'Braking', 'Engine', 'Suspension', 'Service parts'];
+const baseMakes = ['BMW', 'Mercedes-Benz', 'Audi', 'Volkswagen'];
 
 const initialForm: FormState = {
   name: '',
@@ -141,6 +148,8 @@ function formatKES(value: number) {
 }
 
 function App() {
+  const [catalog, setCatalog] = useState<Product[]>(products);
+  const [activeMake, setActiveMake] = useState('All makes');
   const [activeCategory, setActiveCategory] = useState('All parts');
   const [searchTerm, setSearchTerm] = useState('');
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -151,16 +160,31 @@ function App() {
   const [form, setForm] = useState<FormState>(initialForm);
   const [submitState, setSubmitState] = useState<'idle' | 'sending' | 'success' | 'error'>('idle');
 
+  useEffect(() => {
+    supabase.from('products').select('*').eq('active', true).order('created_at').then(({ data, error }) => {
+      if (error || !data || data.length === 0) return;
+      setCatalog(data.map((row) => ({
+        id: row.id, name: row.name, category: row.category, make: row.make || 'Other', vehicle: row.vehicle || '',
+        price: Number(row.price), image: row.image || logoPath, badge: row.badge || '', description: row.description || '',
+        stock: row.stock === 'import' ? 'import' : 'in_stock',
+      })));
+    });
+  }, []);
+
+  const categories = useMemo(() => ['All parts', ...Array.from(new Set(catalog.map((product) => product.category)))], [catalog]);
+  const makes = useMemo(() => ['All makes', ...Array.from(new Set([...baseMakes, ...catalog.map((product) => product.make)]))], [catalog]);
+
   const filteredProducts = useMemo(() => {
     const normalizedSearch = searchTerm.trim().toLowerCase();
-    return products.filter((product) => {
+    return catalog.filter((product) => {
+      const matchesMake = activeMake === 'All makes' || product.make === activeMake;
       const matchesCategory = activeCategory === 'All parts' || product.category === activeCategory;
-      const matchesSearch = !normalizedSearch || [product.name, product.category, product.vehicle].some((value) =>
+      const matchesSearch = !normalizedSearch || [product.name, product.category, product.vehicle, product.make].some((value) =>
         value.toLowerCase().includes(normalizedSearch),
       );
-      return matchesCategory && matchesSearch;
+      return matchesMake && matchesCategory && matchesSearch;
     });
-  }, [activeCategory, searchTerm]);
+  }, [catalog, activeMake, activeCategory, searchTerm]);
 
   const cartCount = cart.reduce((total, item) => total + item.quantity, 0);
   const cartTotal = cart.reduce((total, item) => total + item.product.price * item.quantity, 0);
@@ -348,6 +372,7 @@ function App() {
           <div className="page-width">
             <div className="section-heading catalog-heading"><div><span className="section-kicker">THE PARTS EDIT</span><h2>Ready for your <span>next drive.</span></h2></div><p>A considered selection of fast-moving parts for the German marques we know best.</p></div>
             <div className="catalog-toolbar">
+              <div className="category-tabs">{makes.map((make) => <button key={make} className={activeMake === make ? 'active' : ''} onClick={() => setActiveMake(make)}>{make}</button>)}</div>
               <div className="category-tabs">{categories.map((category) => <button key={category} className={activeCategory === category ? 'active' : ''} onClick={() => setActiveCategory(category)}>{category}</button>)}</div>
               <label className="search-box"><Search size={17} /><input value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Search by part or model" /><kbd>⌘ K</kbd></label>
             </div>
