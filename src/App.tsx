@@ -33,6 +33,7 @@ type Product = {
   image: string;
   badge: string;
   description: string;
+  stock: 'in_stock' | 'import';
 };
 
 type CartItem = {
@@ -54,6 +55,7 @@ const logoPath = '/WhatsApp_Image_2026-12-09_at_22.26.59.jpeg';
 const products: Product[] = [
   {
     id: 'brake-pads',
+    stock: 'in_stock',
     name: 'Ceramic Brake Pad Set',
     category: 'Braking',
     vehicle: 'BMW 3 Series · F30',
@@ -64,6 +66,7 @@ const products: Product[] = [
   },
   {
     id: 'oil-filter',
+    stock: 'in_stock',
     name: 'Premium Oil Filter',
     category: 'Service parts',
     vehicle: 'Mercedes C-Class · W205',
@@ -74,6 +77,7 @@ const products: Product[] = [
   },
   {
     id: 'control-arm',
+    stock: 'import',
     name: 'Front Control Arm',
     category: 'Suspension',
     vehicle: 'Audi Q5 · 8R',
@@ -84,6 +88,7 @@ const products: Product[] = [
   },
   {
     id: 'spark-plugs',
+    stock: 'in_stock',
     name: 'Platinum Spark Plugs',
     category: 'Engine',
     vehicle: 'VW Golf GTI · Mk7',
@@ -94,6 +99,7 @@ const products: Product[] = [
   },
   {
     id: 'air-suspension',
+    stock: 'import',
     name: 'Rear Air Suspension Bag',
     category: 'Suspension',
     vehicle: 'Mercedes E-Class · W213',
@@ -104,6 +110,7 @@ const products: Product[] = [
   },
   {
     id: 'engine-mount',
+    stock: 'import',
     name: 'Hydraulic Engine Mount',
     category: 'Engine',
     vehicle: 'BMW X5 · F15',
@@ -140,6 +147,7 @@ function App() {
   const [cartOpen, setCartOpen] = useState(false);
   const [quoteOpen, setQuoteOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [formMode, setFormMode] = useState<'checkout' | 'quote'>('quote');
   const [form, setForm] = useState<FormState>(initialForm);
   const [submitState, setSubmitState] = useState<'idle' | 'sending' | 'success' | 'error'>('idle');
 
@@ -186,6 +194,22 @@ function App() {
   };
 
   const openQuote = () => {
+    setFormMode('quote');
+    setCartOpen(false);
+    setQuoteOpen(true);
+    setSubmitState('idle');
+  };
+
+  const openCheckout = () => {
+    setFormMode('checkout');
+    setCartOpen(false);
+    setQuoteOpen(true);
+    setSubmitState('idle');
+  };
+
+  const requestPart = (product: Product) => {
+    setFormMode('quote');
+    setForm((currentForm) => ({ ...currentForm, parts: `${product.name} (${product.vehicle})`, vehicle: product.vehicle }));
     setCartOpen(false);
     setQuoteOpen(true);
     setSubmitState('idle');
@@ -207,15 +231,20 @@ function App() {
       unit_price: product.price,
     }));
 
+    const isCheckout = formMode === 'checkout';
+
     const { error } = await supabase.from('order_requests').insert({
       customer_name: form.name,
       phone: form.phone,
-      email: form.email || null,
-      delivery_area: form.area,
-      vehicle: form.vehicle || null,
-      parts_description: form.parts,
-      items: requestedItems,
-      estimated_total: cartTotal || null,
+      email: null,
+      delivery_area: isCheckout ? form.area : form.area || '',
+      vehicle: isCheckout ? null : form.vehicle || null,
+      parts_description: isCheckout
+        ? requestedItems.map((item) => `${item.quantity}x ${item.name}`).join(', ')
+        : form.parts,
+      items: isCheckout ? requestedItems : [],
+      estimated_total: isCheckout ? cartTotal || null : null,
+      status: isCheckout ? 'new_order' : 'new_quote',
     });
 
     if (error) {
@@ -224,7 +253,7 @@ function App() {
     }
 
     setSubmitState('success');
-    setCart([]);
+    if (isCheckout) setCart([]);
   };
 
   return (
@@ -324,8 +353,8 @@ function App() {
             </div>
             <div className="product-grid">
               {filteredProducts.map((product) => <article className="product-card" key={product.id}>
-                <div className="product-image"><img src={product.image} alt={product.name} /><span>{product.badge}</span><button aria-label={`Add ${product.name} to list`} onClick={() => addToCart(product)}><Plus size={20} /></button></div>
-                <div className="product-info"><small>{product.category} <span>·</span> {product.vehicle}</small><h3>{product.name}</h3><p>{product.description}</p><div className="product-footer"><strong>{formatKES(product.price)}</strong><button onClick={() => addToCart(product)}>Add to list <ArrowRight size={15} /></button></div></div>
+                <div className="product-image"><img src={product.image} alt={product.name} /><span>{product.badge}</span>{product.stock === 'in_stock' && <button aria-label={`Add ${product.name} to cart`} onClick={() => addToCart(product)}><Plus size={20} /></button>}</div>
+                <div className="product-info"><small>{product.category} <span>·</span> {product.vehicle}</small><span className={`stock-tag ${product.stock}`}>{product.stock === 'in_stock' ? 'In stock' : 'Import on request'}</span><h3>{product.name}</h3><p>{product.description}</p><div className="product-footer"><strong>{formatKES(product.price)}</strong>{product.stock === 'in_stock' ? <button onClick={() => addToCart(product)}>Add to cart <ArrowRight size={15} /></button> : <button onClick={() => requestPart(product)}>Request quote <ArrowRight size={15} /></button>}</div></div>
               </article>)}
             </div>
             {filteredProducts.length === 0 && <div className="empty-results"><Search size={23} /><h3>No parts found yet</h3><p>Try a different model, category, or send us a request for a specific part.</p><button className="secondary-button" onClick={openQuote}>Ask the parts desk <ArrowRight size={16} /></button></div>}
@@ -347,9 +376,9 @@ function App() {
 
       <footer className="site-footer"><div className="page-width footer-top"><div className="footer-brand"><div className="brand"><span className="brand-mark"><img src={logoPath} alt="Makov Auto Euro Parts" /></span><span className="brand-copy"><strong>MAKOV AUTO</strong><small>EURO PARTS</small></span></div><p>German parts. Sourced with care.<br />Delivered across Kenya.</p></div><div className="footer-links"><div><strong>Explore</strong><button onClick={() => scrollTo('catalog')}>Shop parts</button><button onClick={() => scrollTo('how-it-works')}>How it works</button></div><div><strong>Support</strong><button onClick={openQuote}>Request a part</button><button onClick={() => scrollTo('contact')}>Contact us</button></div><div><strong>Based in</strong><span><MapPin size={14} /> Nairobi, Kenya</span><span>Shipping nationwide</span></div></div></div><div className="page-width footer-bottom"><span>© 2026 Makov Auto Euro Parts</span><span>BMW · Mercedes-Benz · Audi · Volkswagen</span></div></footer>
 
-      {cartOpen && <div className="overlay" onClick={() => setCartOpen(false)}><aside className="side-drawer" onClick={(event) => event.stopPropagation()}><div className="drawer-header"><div><span className="section-kicker">YOUR SHORTLIST</span><h2>Parts list <span>({cartCount})</span></h2></div><button className="close-button" onClick={() => setCartOpen(false)} aria-label="Close parts list"><X size={20} /></button></div>{cart.length === 0 ? <div className="drawer-empty"><div className="empty-icon"><ShoppingBag size={24} /></div><h3>Your list is empty</h3><p>Add the parts you’re considering and we’ll prepare one clear request for you.</p><button className="primary-button" onClick={() => { setCartOpen(false); scrollTo('catalog'); }}>Browse parts <ArrowRight size={17} /></button></div> : <><div className="drawer-items">{cart.map(({ product, quantity }) => <div className="drawer-item" key={product.id}><img src={product.image} alt="" /><div className="drawer-item-copy"><small>{product.category}</small><h3>{product.name}</h3><strong>{formatKES(product.price * quantity)}</strong><div className="quantity-control"><button onClick={() => updateQuantity(product.id, -1)} aria-label="Decrease quantity"><Minus size={13} /></button><span>{quantity}</span><button onClick={() => updateQuantity(product.id, 1)} aria-label="Increase quantity"><Plus size={13} /></button></div></div></div>)}</div><div className="drawer-summary"><div><span>Estimated parts total</span><strong>{formatKES(cartTotal)}</strong></div><p>Final price includes confirmed fitment and delivery to your area.</p><button className="primary-button full-button" onClick={openQuote}>Request this quote <ArrowRight size={18} /></button></div></>}</aside></div>}
+      {cartOpen && <div className="overlay" onClick={() => setCartOpen(false)}><aside className="side-drawer" onClick={(event) => event.stopPropagation()}><div className="drawer-header"><div><span className="section-kicker">YOUR CART</span><h2>Cart <span>({cartCount})</span></h2></div><button className="close-button" onClick={() => setCartOpen(false)} aria-label="Close parts list"><X size={20} /></button></div>{cart.length === 0 ? <div className="drawer-empty"><div className="empty-icon"><ShoppingBag size={24} /></div><h3>Your cart is empty</h3><p>Add in-stock parts to check out. For anything else, request a quote.</p><button className="primary-button" onClick={() => { setCartOpen(false); scrollTo('catalog'); }}>Browse parts <ArrowRight size={17} /></button></div> : <><div className="drawer-items">{cart.map(({ product, quantity }) => <div className="drawer-item" key={product.id}><img src={product.image} alt="" /><div className="drawer-item-copy"><small>{product.category}</small><h3>{product.name}</h3><strong>{formatKES(product.price * quantity)}</strong><div className="quantity-control"><button onClick={() => updateQuantity(product.id, -1)} aria-label="Decrease quantity"><Minus size={13} /></button><span>{quantity}</span><button onClick={() => updateQuantity(product.id, 1)} aria-label="Increase quantity"><Plus size={13} /></button></div></div></div>)}</div><div className="drawer-summary"><div><span>Total</span><strong>{formatKES(cartTotal)}</strong></div><p>We’ll call to confirm delivery and payment (cash on delivery or M-Pesa).</p><button className="primary-button full-button" onClick={openCheckout}>Checkout <ArrowRight size={18} /></button></div></>}</aside></div>}
 
-      {quoteOpen && <div className="modal-backdrop" onClick={() => submitState !== 'sending' && setQuoteOpen(false)}><div className="quote-modal" onClick={(event) => event.stopPropagation()}><button className="close-button modal-close" onClick={() => setQuoteOpen(false)} aria-label="Close request form"><X size={20} /></button>{submitState === 'success' ? <div className="success-state"><div className="success-icon"><Check size={30} /></div><span className="section-kicker">REQUEST RECEIVED</span><h2>We’re on it.</h2><p>Your parts request is safely with the Makov desk. We’ll call or message you within 24 hours with a fitment check and clear quote.</p><button className="primary-button" onClick={() => { setQuoteOpen(false); setForm(initialForm); setSubmitState('idle'); }}>Back to the shop <ArrowRight size={17} /></button></div> : <><div className="modal-heading"><span className="section-kicker">PARTS DESK</span><h2>Tell us what<br /><span>you’re driving.</span></h2><p>We’ll check the fit and come back with the best route to Kenya.</p></div><form onSubmit={submitOrder} className="quote-form"><label>Your name<input required value={form.name} onChange={(event) => handleFormChange('name', event.target.value)} placeholder="e.g. Alex Mwangi" /></label><div className="form-row"><label>Phone number<input required value={form.phone} onChange={(event) => handleFormChange('phone', event.target.value)} placeholder="+254 7XX XXX XXX" /></label><label>Email <span>(optional)</span><input type="email" value={form.email} onChange={(event) => handleFormChange('email', event.target.value)} placeholder="you@email.com" /></label></div><div className="form-row"><label>Delivery area<input required value={form.area} onChange={(event) => handleFormChange('area', event.target.value)} placeholder="e.g. Kilimani, Nairobi" /></label><label>Car / model <span>(optional)</span><input value={form.vehicle} onChange={(event) => handleFormChange('vehicle', event.target.value)} placeholder="e.g. BMW F30 320i" /></label></div><label>What part do you need?<textarea required value={form.parts} onChange={(event) => handleFormChange('parts', event.target.value)} placeholder="Tell us the part, symptoms, or any details you have..." rows={3} /></label>{cart.length > 0 && <div className="form-list-note"><ShoppingBag size={16} /><span>{cartCount} selected {cartCount === 1 ? 'part' : 'parts'} attached · {formatKES(cartTotal)} estimated</span></div>}{submitState === 'error' && <p className="form-error">We couldn’t send that just now. Please try again or call the parts desk.</p>}<button className="primary-button full-button" type="submit" disabled={submitState === 'sending'}>{submitState === 'sending' ? 'Sending request...' : 'Send my request'} <ArrowRight size={18} /></button><small className="form-footnote">By sending, you agree that Makov may contact you about this request.</small></form></>}</div></div>}
+      {quoteOpen && <div className="modal-backdrop" onClick={() => submitState !== 'sending' && setQuoteOpen(false)}><div className="quote-modal" onClick={(event) => event.stopPropagation()}><button className="close-button modal-close" onClick={() => setQuoteOpen(false)} aria-label="Close request form"><X size={20} /></button>{submitState === 'success' ? <div className="success-state"><div className="success-icon"><Check size={30} /></div>{formMode === 'checkout' ? <><span className="section-kicker">ORDER RECEIVED</span><h2>Thank you.</h2><p>Your order is with the Makov desk. We’ll call you shortly to confirm delivery and payment.</p></> : <><span className="section-kicker">REQUEST RECEIVED</span><h2>We’re on it.</h2><p>Your parts request is safely with the Makov desk. We’ll call or message you within 24 hours with a fitment check and clear quote.</p></>}<button className="primary-button" onClick={() => { setQuoteOpen(false); setForm(initialForm); setSubmitState('idle'); }}>Back to the shop <ArrowRight size={17} /></button></div> : <><div className="modal-heading">{formMode === 'checkout' ? <><span className="section-kicker">CHECKOUT</span><h2>Almost<br /><span>there.</span></h2><p>Three quick details and your order is in.</p></> : <><span className="section-kicker">PARTS DESK</span><h2>Tell us what<br /><span>you’re driving.</span></h2><p>We’ll check the fit and come back with a quote to bring it to Kenya.</p></>}</div><form onSubmit={submitOrder} className="quote-form"><label>Your name<input required value={form.name} onChange={(event) => handleFormChange('name', event.target.value)} placeholder="e.g. Alex Mwangi" /></label><label>Phone number<input required type="tel" value={form.phone} onChange={(event) => handleFormChange('phone', event.target.value)} placeholder="+254 7XX XXX XXX" /></label>{formMode === 'checkout' ? <label>Delivery area<input required value={form.area} onChange={(event) => handleFormChange('area', event.target.value)} placeholder="e.g. Kilimani, Nairobi" /></label> : <><label>What part do you need?<textarea required value={form.parts} onChange={(event) => handleFormChange('parts', event.target.value)} placeholder="Tell us the part, symptoms, or any details you have..." rows={3} /></label><label>Car / model <span>(optional)</span><input value={form.vehicle} onChange={(event) => handleFormChange('vehicle', event.target.value)} placeholder="e.g. BMW F30 320i" /></label></>}{formMode === 'checkout' && cart.length > 0 && <div className="form-list-note"><ShoppingBag size={16} /><span>{cartCount} {cartCount === 1 ? 'item' : 'items'} · {formatKES(cartTotal)}</span></div>}{submitState === 'error' && <p className="form-error">We couldn’t send that just now. Please try again or call us.</p>}<button className="primary-button full-button" type="submit" disabled={submitState === 'sending'}>{submitState === 'sending' ? (formMode === 'checkout' ? 'Placing order...' : 'Sending request...') : formMode === 'checkout' ? 'Place order' : 'Send my request'} <ArrowRight size={18} /></button><small className="form-footnote">By sending, you agree that Makov may contact you about this request.</small></form></>}</div></div>}
     </div>
   );
 }
