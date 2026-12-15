@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { DEFAULT_DESC, DEFAULT_TITLE, WHATSAPP, faqs, makePages, makePathFor, setHead, shortId, slugify } from './seo';
 
 type Product = {
   id: string;
@@ -180,8 +181,47 @@ function App() {
     try { localStorage.setItem('makov_cart', JSON.stringify(cart)); } catch { /* storage unavailable */ }
   }, [cart]);
 
+  const [path, setPath] = useState(window.location.pathname);
+  const [catalogReady, setCatalogReady] = useState(false);
+
+  useEffect(() => {
+    const onPop = () => setPath(window.location.pathname);
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  const navigate = (to: string) => {
+    window.history.pushState({}, '', to);
+    setPath(to);
+    window.scrollTo(0, 0);
+    setMenuOpen(false);
+  };
+  const goTo = (to: string) => (event: { preventDefault: () => void }) => { event.preventDefault(); navigate(to); };
+  const partPath = (product: Product) => `/parts/${slugify(product.name)}-${shortId(product.id)}`;
+
+  const routePath = path.replace(/\/+$/, '') || '/';
+  const partMatch = routePath.match(/^\/parts\/([^/]+)$/);
+  const makeKey = routePath.slice(1);
+  const makePage = Object.prototype.hasOwnProperty.call(makePages, makeKey) ? makePages[makeKey] : undefined;
+  const currentPart = partMatch ? catalog.find((product) => partMatch[1] === `${slugify(product.name)}-${shortId(product.id)}` || partMatch[1].endsWith('-' + shortId(product.id))) : undefined;
+
+  useEffect(() => {
+    if (partMatch && currentPart) {
+      setHead({
+        title: `${currentPart.name} – ${currentPart.vehicle || currentPart.make} | Makov Auto Kenya`,
+        description: `${currentPart.name}${currentPart.vehicle ? ' for ' + currentPart.vehicle : ''}. ${currentPart.stock === 'in_stock' ? 'In stock' : 'Import on request'} at Makov Auto, Nairobi. ${formatKES(currentPart.price)}. Fitment checked before you pay.`,
+        path: partPath(currentPart), image: currentPart.image,
+      });
+    } else if (makePage) {
+      setHead({ title: makePage.title, description: makePage.intro.slice(0, 158), path: routePath });
+    } else if (!partMatch) {
+      setHead({ title: DEFAULT_TITLE, description: DEFAULT_DESC, path: '/' });
+    }
+  }, [routePath, currentPart]);
+
   useEffect(() => {
     supabase.from('products').select('*').eq('active', true).order('created_at').then(({ data, error }) => {
+      setCatalogReady(true);
       if (error || !data || data.length === 0) return;
       const mapped: Product[] = data.map((row) => ({
         id: row.id, name: row.name, category: row.category, make: row.make || 'Other', vehicle: row.vehicle || '',
@@ -215,7 +255,12 @@ function App() {
   const cartTotal = cart.reduce((total, item) => total + item.product.price * item.quantity, 0);
 
   const scrollTo = (sectionId: string) => {
-    document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' });
+    if (window.location.pathname !== '/') {
+      navigate('/');
+      setTimeout(() => document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' }), 80);
+    } else {
+      document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' });
+    }
     setMenuOpen(false);
   };
 
@@ -306,6 +351,54 @@ function App() {
     if (isCheckout) setCart([]);
   };
 
+  const renderCard = (product: Product) => <article className="product-card" key={product.id}>
+                <div className="product-image"><img src={product.image} alt={product.name} loading="lazy" /><span>{product.badge}</span>{product.stock === 'in_stock' && <button aria-label={`Add ${product.name} to cart`} onClick={() => addToCart(product)}><Plus size={20} /></button>}</div>
+                <div className="product-info"><small>{product.category} <span>·</span> {product.vehicle}</small><span className={`stock-tag ${product.stock}`}>{product.stock === 'in_stock' ? 'In stock' : 'Import on request'}</span><h3><a href={partPath(product)} onClick={goTo(partPath(product))}>{product.name}</a></h3><p>{product.description}</p><div className="product-footer"><strong>{formatKES(product.price)}</strong>{product.stock === 'in_stock' ? <button onClick={() => addToCart(product)}>Add to cart <ArrowRight size={15} /></button> : <button onClick={() => requestPart(product)}>Request quote <ArrowRight size={15} /></button>}</div></div>
+              </article>;
+
+  const waLink = (text: string) => `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(text)}`;
+  const crumbLink = (to: string, label: string) => <a href={to} onClick={goTo(to)}>{label}</a>;
+  const faqBlock = <><h2>Frequently asked questions</h2><div className="faq-list">{faqs.map((faq) => <div key={faq.q}><h3>{faq.q}</h3><p>{faq.a}</p></div>)}</div></>;
+
+  const partView = !partMatch ? null : !catalogReady ? <section className="page-width seo-page"><p>Loading…</p></section> : !currentPart ? (
+    <section className="page-width seo-page"><h1>Part not found</h1><p>This part may no longer be available.</p>{crumbLink('/', 'Back to the shop')}</section>
+  ) : (
+    <section className="page-width seo-page">
+      <nav className="crumbs">{crumbLink('/', 'Home')} / {makePathFor(currentPart.make) && <>{crumbLink('/' + makePathFor(currentPart.make), `${currentPart.make} parts`)} / </>}<span>{currentPart.name}</span></nav>
+      <div className="part-detail">
+        <img src={currentPart.image} alt={`${currentPart.name} for ${currentPart.vehicle || currentPart.make}`} />
+        <div>
+          <span className={`stock-tag ${currentPart.stock}`}>{currentPart.stock === 'in_stock' ? 'In stock' : 'Import on request'}</span>
+          <h1>{currentPart.name}</h1>
+          <p className="part-fit">{currentPart.make} · {currentPart.category}{currentPart.vehicle ? ` · ${currentPart.vehicle}` : ''}</p>
+          <strong className="part-price">{formatKES(currentPart.price)}</strong>
+          <p>{currentPart.description}</p>
+          <p className="part-note">Prices are estimates before delivery. We confirm fitment for your exact car before you pay.</p>
+          <div className="part-actions">
+            {currentPart.stock === 'in_stock' ? <button className="primary-button" onClick={() => addToCart(currentPart)}>Add to cart <ArrowRight size={16} /></button> : <button className="primary-button" onClick={() => requestPart(currentPart)}>Request quote <ArrowRight size={16} /></button>}
+            <a className="secondary-button" href={waLink(`Hi Makov Auto, I'm interested in ${currentPart.name} (${window.location.origin}${partPath(currentPart)})`)} target="_blank" rel="noreferrer">Ask on WhatsApp</a>
+          </div>
+        </div>
+      </div>
+      {catalog.filter((product) => product.make === currentPart.make && product.id !== currentPart.id).length > 0 && <><h2>More {currentPart.make} parts</h2><div className="product-grid">{catalog.filter((product) => product.make === currentPart.make && product.id !== currentPart.id).slice(0, 3).map(renderCard)}</div></>}
+    </section>
+  );
+
+  const makeList = makePage ? catalog.filter((product) => product.make === makePage.make) : [];
+  const makeView = !makePage ? null : (
+    <section className="page-width seo-page">
+      <nav className="crumbs">{crumbLink('/', 'Home')} / <span>{makePage.make} parts</span></nav>
+      <h1>{makePage.h1}</h1>
+      <p className="seo-intro">{makePage.intro}</p>
+      {!catalogReady ? <p>Loading…</p> : makeList.length > 0 ? <div className="product-grid">{makeList.map(renderCard)}</div> : <div className="empty-results"><h3>No {makePage.make} parts listed yet</h3><p>Tell us what you need and we will source it for you.</p><button className="secondary-button" onClick={openQuote}>Request a quote <ArrowRight size={16} /></button></div>}
+      <h2>Can’t see your part?</h2>
+      <p>Send us the part, your model and year. We will check the fitment and come back with a quote. <button className="auth-switch" onClick={openQuote}>Request a quote</button></p>
+      {faqBlock}
+      <h2>Shop other makes</h2>
+      <div className="make-links-row">{Object.entries(makePages).filter(([, page]) => page.make !== makePage.make).map(([key, page]) => <a key={key} href={`/${key}`} onClick={goTo(`/${key}`)}>{page.make} parts</a>)}</div>
+    </section>
+  );
+
   return (
     <div className="app-shell">
       <div className="announcement-bar">
@@ -320,7 +413,7 @@ function App() {
 
       <header className="site-header">
         <div className="header-inner">
-          <button className="brand" onClick={() => scrollTo('top')} aria-label="Go to homepage">
+          <button className="brand" onClick={() => navigate('/')} aria-label="Go to homepage">
             <span className="brand-mark"><img src={logoPath} alt="Makov Auto Euro Parts" /></span>
             <span className="brand-copy">
               <strong>MAKOV AUTO</strong>
@@ -352,6 +445,7 @@ function App() {
       </header>
 
       <main id="top">
+        {partMatch ? partView : makePage ? makeView : <>
         <section className="hero-section">
           <div className="hero-grid page-width">
             <div className="hero-copy">
@@ -394,6 +488,8 @@ function App() {
           </div>
         </section>
 
+        <section className="page-width make-links"><h2>Shop parts by make</h2><div className="make-links-row">{Object.entries(makePages).map(([key, page]) => <a key={key} href={`/${key}`} onClick={goTo(`/${key}`)}>{page.make} parts</a>)}</div></section>
+
         <section className="catalog-section" id="catalog">
           <div className="page-width">
             <div className="section-heading catalog-heading"><div><span className="section-kicker">THE PARTS EDIT</span><h2>Ready for your <span>next drive.</span></h2></div><p>A considered selection of fast-moving parts for the German marques we know best.</p></div>
@@ -403,10 +499,7 @@ function App() {
               <label className="search-box"><Search size={17} /><input value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Search by part or model" /><kbd>⌘ K</kbd></label>
             </div>
             <div className="product-grid">
-              {filteredProducts.map((product) => <article className="product-card" key={product.id}>
-                <div className="product-image"><img src={product.image} alt={product.name} /><span>{product.badge}</span>{product.stock === 'in_stock' && <button aria-label={`Add ${product.name} to cart`} onClick={() => addToCart(product)}><Plus size={20} /></button>}</div>
-                <div className="product-info"><small>{product.category} <span>·</span> {product.vehicle}</small><span className={`stock-tag ${product.stock}`}>{product.stock === 'in_stock' ? 'In stock' : 'Import on request'}</span><h3>{product.name}</h3><p>{product.description}</p><div className="product-footer"><strong>{formatKES(product.price)}</strong>{product.stock === 'in_stock' ? <button onClick={() => addToCart(product)}>Add to cart <ArrowRight size={15} /></button> : <button onClick={() => requestPart(product)}>Request quote <ArrowRight size={15} /></button>}</div></div>
-              </article>)}
+              {filteredProducts.map(renderCard)}
             </div>
             {filteredProducts.length === 0 && <div className="empty-results"><Search size={23} /><h3>No parts found yet</h3><p>Try a different model, category, or send us a request for a specific part.</p><button className="secondary-button" onClick={openQuote}>Ask the parts desk <ArrowRight size={16} /></button></div>}
             <div className="catalog-footnote"><span><Check size={16} /> Prices are estimates before delivery</span><button onClick={openQuote}>Can’t see your part? Send a request <ArrowRight size={16} /></button></div>
@@ -423,6 +516,7 @@ function App() {
         </section>
 
         <section className="contact-section page-width" id="contact"><div className="contact-card"><div><span className="section-kicker">HAVE A SPECIFIC PART IN MIND?</span><h2>Let’s find the<br /><span>right match.</span></h2><p>Send your details and our parts desk will get back to you with fitment and a clear landed estimate.</p></div><button className="light-button" onClick={openQuote}>Talk to the parts desk <ArrowRight size={18} /></button><div className="contact-detail"><span><Phone size={16} /> 0700206558</span></div></div></section>
+        </>}
       </main>
 
       <footer className="site-footer"><div className="page-width footer-top"><div className="footer-brand"><div className="brand"><span className="brand-mark"><img src={logoPath} alt="Makov Auto Euro Parts" /></span><span className="brand-copy"><strong>MAKOV AUTO</strong><small>EURO PARTS</small></span></div><p>German parts. Sourced with care.<br />Delivered across Kenya.</p></div><div className="footer-links"><div><strong>Explore</strong><button onClick={() => scrollTo('catalog')}>Shop parts</button><button onClick={() => scrollTo('how-it-works')}>How it works</button></div><div><strong>Support</strong><button onClick={openQuote}>Request a part</button><button onClick={() => scrollTo('contact')}>Contact us</button></div><div><strong>Based in</strong><span><MapPin size={14} /> Nairobi, Kenya</span><span>Shipping nationwide</span></div></div></div><div className="page-width footer-bottom"><span>© 2026 Makov Auto Euro Parts</span><span>BMW · Mercedes-Benz · Audi · Volkswagen</span></div></footer>

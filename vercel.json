@@ -1,1 +1,32 @@
-{ "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }] }
+{
+  "rewrites": [
+    {
+      "source": "/sitemap.xml",
+      "destination": "/api/sitemap"
+    },
+    {
+      "source": "/parts/:slug",
+      "destination": "/api/render?type=part&slug=:slug"
+    },
+    {
+      "source": "/bmw-parts-kenya",
+      "destination": "/api/render?type=make&key=bmw-parts-kenya"
+    },
+    {
+      "source": "/mercedes-benz-parts-kenya",
+      "destination": "/api/render?type=make&key=mercedes-benz-parts-kenya"
+    },
+    {
+      "source": "/audi-parts-kenya",
+      "destination": "/api/render?type=make&key=audi-parts-kenya"
+    },
+    {
+      "source": "/volkswagen-parts-kenya",
+      "destination": "/api/render?type=make&key=volkswagen-parts-kenya"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}
